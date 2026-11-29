@@ -550,6 +550,7 @@ function orderCard(order, visibleDeliveries) {
           <div class="no-print">
             <label>預計出貨／自取日期</label>
             <input type="date" value="${escapeHTML(d.shipDate)}" data-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''}>
+            <button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''} style="margin-top:6px">清除日期／暫不安排</button>
             <div class="actions" style="margin-top:10px">
               <button class="${d.paid?'secondary':'primary'}" data-payment="${escapeHTML(d.id)}">${d.paid?'取消收款確認':'確認全額收款'}</button>
               <button class="${d.shipped?'secondary':'primary'}" data-shipped="${escapeHTML(d.id)}">${d.shipped?(d.type==='自取'?'取消已交貨':'取消已出貨'):(d.type==='自取'?'確認已交貨':'確認已出貨')}</button>
@@ -726,7 +727,7 @@ async function updateShipDate(id, date) {
 
     d.shipDate = date;
     renderAll();
-    alert("出貨日期已更新至 Google 試算表");
+    alert(date ? "出貨日期已更新至 Google 試算表" : "已清除出貨日期，恢復未安排狀態");
   } catch (error) {
     renderAll();
     alert("更新失敗：" + error.message);
@@ -874,16 +875,25 @@ function printShippingList() {
   // 大筆訂單以訂單編號彙總，避免同一訂單拆成多筆配送時漏算，
   // 也避免不同訂購人剛好同名而被合併。
   const largeOrdersMap = new Map();
-  typeDs.forEach(d => {
+  typeDs.filter(d => !d.shipped).forEach(d => {
     const id = String(d.order.id || '');
-    const current = largeOrdersMap.get(id) || { id, buyer: displayBuyer(d), qty: 0 };
+    const current = largeOrdersMap.get(id) || { id, buyer: displayBuyer(d), qty: 0, note: d.order.note || '' };
     current.qty += Number(d.qty) || 0;
+    if (!current.note && d.order.note) current.note = d.order.note;
     largeOrdersMap.set(id, current);
   });
   const largeOrders = [...largeOrdersMap.values()]
     .filter(o => o.qty >= 10)
     .sort((a, b) => b.qty - a.qty || a.id.localeCompare(b.id));
-  const largeOrderRows = largeOrders.map(o => `<tr><td>${escapeHTML(o.buyer || '—')}</td><td>${escapeHTML(o.id)}</td><td class="large-qty">${o.qty.toLocaleString('zh-TW')} 盒</td></tr>`).join('');
+  // 特殊包裝提醒：包含「舊盒子」時整個備註區塊以灰底白字顯示。
+  const printNote = note => {
+    const value = String(note || '').trim();
+    if (!value) return '—';
+    return value.includes('舊盒子')
+      ? `<span class="old-box-note">${escapeHTML(value)}</span>`
+      : escapeHTML(value);
+  };
+  const largeOrderRows = largeOrders.map(o => `<tr><td>${escapeHTML(o.buyer || '—')}</td><td>${escapeHTML(o.id)}</td><td class="large-qty">${o.qty.toLocaleString('zh-TW')} 盒</td><td>${printNote(o.note)}</td></tr>`).join('');
   const largeTotal = largeOrders.reduce((sum, o) => sum + o.qty, 0);
   const rows = ds.map(d => `<tr>
     <td class="id">${escapeHTML(d.order.id)}</td>
@@ -894,7 +904,7 @@ function printShippingList() {
     ${isDelivery ? `<td class="address">${escapeHTML(d.address || '—')}</td>` : ''}
     <td class="qty">${Number(d.qty) || 0}</td>
     <td>${escapeHTML(d.shipDate || '—')}</td>
-    <td class="note">${escapeHTML(d.order.note || '—')}</td>
+    <td class="note">${printNote(d.order.note)}</td>
     <td>${d.paid ? '已收款' : '未收款'}<br>${d.shipped ? (isDelivery ? '已出貨' : '已交貨') : (isDelivery ? '待出貨' : '待交貨')}</td>
   </tr>`).join('');
   const html = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">
@@ -913,6 +923,8 @@ function printShippingList() {
     .large-orders th,.large-orders td{padding:5px 8px}
     .large-orders .large-qty{font-weight:bold;font-size:16pt;text-align:right}
     .large-footer{font-size:12pt;margin-top:5mm}
+    .print-type-label{display:inline-block;background:#ddd;border-bottom:3px solid #777;padding:0 9px;color:#222}
+    .old-box-note{display:inline-block;background:#666;color:#fff;font-weight:bold;padding:3px 5px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .list-section{break-before:page;page-break-before:always}
     .list-section h1{margin:0 0 2mm}
     .list-section .subtitle{margin-bottom:4mm}
@@ -934,17 +946,17 @@ function printShippingList() {
     </style></head><body>
     <div class="toolbar"><button onclick="window.print()">列印／另存 PDF</button>　若 LINE 無法列印，請以 Safari／Chrome 開啟下載檔案。</div>
     <section class="cover">
-      <h1>餘有榮焉｜${printType}出貨總表</h1>
+      <h1>餘有榮焉｜<span class="print-type-label">${escapeHTML(printType)}</span>出貨總表</h1>
       <p class="subtitle">${escapeHTML(printType)}配送統計（全部狀態）｜清單自第 2 頁開始</p>
       <div class="summary">
         <div class="stat">已接訂單<b>${stats.ordered.toLocaleString('zh-TW')}</b>盒</div>
         <div class="stat">${isDelivery?'已出貨':'已交貨'}<b>${stats.shipped.toLocaleString('zh-TW')}</b>盒</div>
         <div class="stat">${isDelivery?'待出貨':'待交貨'}<b>${stats.pending.toLocaleString('zh-TW')}</b>盒</div>
       </div>
-      <h2 class="large-title">10 盒以上大筆訂單（${largeOrders.length} 筆）</h2>
-      <table class="large-orders"><thead><tr><th>訂購人</th><th>訂單編號</th><th>訂購盒數</th></tr></thead>
-      <tbody>${largeOrderRows || '<tr><td colspan="3" style="text-align:center">目前沒有 10 盒以上訂單</td></tr>'}</tbody></table>
-      <p class="large-footer">大筆訂單合計：${largeTotal.toLocaleString('zh-TW')} 盒。以同一訂單在「${escapeHTML(printType)}」的配送盒數加總，按盒數由多至少排列。</p>
+      <h2 class="large-title">待出貨／待交貨 10 盒以上大筆訂單（${largeOrders.length} 筆）</h2>
+      <table class="large-orders"><thead><tr><th>訂購人</th><th>訂單編號</th><th>待出貨盒數</th><th>客戶備註</th></tr></thead>
+      <tbody>${largeOrderRows || '<tr><td colspan="4" style="text-align:center">目前沒有待出貨／待交貨 10 盒以上訂單</td></tr>'}</tbody></table>
+      <p class="large-footer">大筆待出貨合計：${largeTotal.toLocaleString('zh-TW')} 盒。僅計算「${escapeHTML(printType)}」尚未出貨／交貨的配送盒數，同一訂單合併，按待出貨盒數由多至少排列。</p>
     </section>
     <section class="list-section">
       <h1>餘有榮焉｜${printType}出貨清單</h1>
@@ -1037,6 +1049,7 @@ function renderShipping() {
           value="${escapeHTML(d.shipDate)}"
           data-shipdate="${escapeHTML(d.id)}"
           ${d.shipped ? "disabled" : ""}>
+        <button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} style="margin-top:6px">清除日期／暫不安排</button>
         <p></p>
         <div class="actions" style="margin-top:10px">
           <button class="${d.paid ? "secondary" : "primary"}" data-payment="${escapeHTML(d.id)}">
@@ -1366,6 +1379,8 @@ $("orderList").addEventListener("change", event => {
   if (event.target.matches("[data-shipdate]")) updateShipDate(event.target.dataset.shipdate,event.target.value);
 });
 $("orderList").addEventListener("click", event => {
+  const clearDate = event.target.closest("[data-clear-shipdate]");
+  if (clearDate) return updateShipDate(clearDate.dataset.clearShipdate, "");
   const quick=event.target.closest("[data-pickup-complete]");
   if(quick)return completePickup(quick.dataset.pickupComplete,quick);
   const payment=event.target.closest("[data-payment]");
@@ -1397,6 +1412,8 @@ $("shippingList").addEventListener("change", event => {
 });
 
 $("shippingList").addEventListener("click", event => {
+  const clearDate = event.target.closest("[data-clear-shipdate]");
+  if (clearDate) return updateShipDate(clearDate.dataset.clearShipdate, "");
   const quick = event.target.closest("[data-pickup-complete]");
   if (quick) return completePickup(quick.dataset.pickupComplete, quick);
   const payment = event.target.closest("[data-payment]");
