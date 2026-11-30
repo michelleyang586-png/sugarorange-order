@@ -556,6 +556,7 @@ function orderCard(order, visibleDeliveries) {
               <button class="${d.shipped?'secondary':'primary'}" data-shipped="${escapeHTML(d.id)}">${d.shipped?(d.type==='自取'?'取消已交貨':'取消已出貨'):(d.type==='自取'?'確認已交貨':'確認已出貨')}</button>
             </div>
             ${d.type==='自取'&&!d.paid&&!d.shipped ? `<button class="primary" style="margin-top:8px;width:100%" data-pickup-complete="${escapeHTML(d.id)}">收款＋交貨一次完成</button>`:''}
+             ${d.type==='自取'&&!d.paid&&!d.shipped&&d.qty>1 ? `<button type="button" class="secondary" style="margin-top:8px;width:100%" data-split-pickup="${escapeHTML(d.id)}">拆分自取盒數／分批收款</button>`:''}
           </div>
         </div>
       `).join('')}
@@ -583,6 +584,50 @@ function renderOrders() {
     return visible.length ? orderCard(order,visible) : '';
   }).filter(Boolean);
   $('orderList').innerHTML = cards.join('') || '<div class="card">沒有符合條件的訂單。</div>';
+}
+
+// 拆批後必須從 Google Sheets 重新讀取；不可僅修改前端顯示數字。
+function syncOrdersFromResponse(data) {
+  orders=(data.orders||[]).map(row=>({
+    id:row[0]||'',createdAt:row[1]||'',customerSources:parseCustomerSources(row[23]),
+    buyer:row[5]||'',phone:row[6]||'',note:row[16]||'',
+    deliveries:(data.details||[]).filter(detail=>detail[1]===row[0]).map(detail=>{
+      const payment=(data.payments||[]).find(p=>p[2]===detail[0]);
+      return {id:detail[0],type:detail[4]||'',name:detail[2]||'',phone:detail[3]||'',
+        address:detail[5]||'',qty:Number(detail[7])||0,
+        amount:payment&&payment[4]!==undefined&&payment[4]!==null&&payment[4]!==''?Number(payment[4]):undefined,
+        shipping:Number(detail[10])||0,paid:payment?payment[7]==='已收款':false,
+        shipped:detail[13]==='已出貨',shipDate:detail[11]||'',note:detail[17]||''};
+    })
+  }));
+}
+const splittingPickups=new Set();
+async function splitPickupUI(detailId) {
+  const d=findDelivery(detailId);
+  if(!d||d.type!=='自取'||d.paid||d.shipped||d.qty<=1||splittingPickups.has(detailId))return;
+  const raw=window.prompt(`原本 ${d.qty} 盒，請輸入「要拆出另外一批」的盒數（1～${d.qty-1}）：`);
+  if(raw===null)return;
+  const qty=Number(raw.trim());
+  if(!Number.isSafeInteger(qty)||qty<1||qty>=d.qty){alert('請輸入 1～'+(d.qty-1)+' 的整數盒數');return;}
+  if(!confirm(`確認拆分 ${d.qty} 盒自取？\n原明細保留 ${d.qty-qty} 盒，新增 ${qty} 盒。\n兩批都尚未收款，新批次日期待安排。\n原訂單總盒數與總金額不變。`))return;
+  splittingPickups.add(detailId);
+  try {
+    const response=await fetch('https://sugarorange-api.vercel.app/api/order',{
+      method:'POST',headers:{'Content-Type':'application/json',...await requireAdminCredentials(),
+      'Authorization':'Bearer '+(liff.getAccessToken()||'')},
+      body:JSON.stringify({action:'splitPickup',detailId,splitQty:qty})
+    });
+    const result=await response.json();
+    if(!response.ok||result.status!=='success'){
+      if(response.status===401||response.status===403)clearAdminSession();
+      throw new Error(result.message||'拆分失敗');
+    }
+    const refreshed=await loadOrdersFromGoogle();
+    syncOrdersFromResponse(refreshed);renderAll();
+    alert(`拆分完成！原批 ${result.remainingQty} 盒，新批 ${result.splitQty} 盒。\n請分別設定取貨日期，取貨時按「收款＋交貨一次完成」。`);
+  }catch(error){
+    alert('操作未確認完成：'+error.message+'\n請先重新整理核對 Google Sheets，避免重複拆分。');
+  }finally{splittingPickups.delete(detailId);}
 }
 
 function findDelivery(id) {
@@ -689,6 +734,7 @@ function renderPayments() {
         </button>
       </div>
       ${d.type === "自取" && !d.paid && !d.shipped ? `<button class="primary" data-pickup-complete="${escapeHTML(d.id)}" style="margin-top:8px;width:100%">收款＋交貨一次完成</button>` : ""}
+       ${d.type === "自取" && !d.paid && !d.shipped && d.qty > 1 ? `<button type="button" class="secondary" data-split-pickup="${escapeHTML(d.id)}" style="margin-top:8px;width:100%">拆分自取盒數／分批收款</button>` : ""}
     </div>
   `).join("");
 }
@@ -1060,6 +1106,7 @@ function renderShipping() {
           </button>
         </div>
         ${d.type === "自取" && !d.paid && !d.shipped ? `<button class="primary" data-pickup-complete="${escapeHTML(d.id)}" style="margin-top:8px;width:100%">收款＋交貨一次完成</button>` : ""}
+       ${d.type === "自取" && !d.paid && !d.shipped && d.qty > 1 ? `<button type="button" class="secondary" data-split-pickup="${escapeHTML(d.id)}" style="margin-top:8px;width:100%">拆分自取盒數／分批收款</button>` : ""}
       </div>
     </div>
   `).join("");
@@ -1381,6 +1428,8 @@ $("orderList").addEventListener("change", event => {
 $("orderList").addEventListener("click", event => {
   const clearDate = event.target.closest("[data-clear-shipdate]");
   if (clearDate) return updateShipDate(clearDate.dataset.clearShipdate, "");
+  const split=event.target.closest('[data-split-pickup]');
+  if(split)return splitPickupUI(split.dataset.splitPickup);
   const quick=event.target.closest("[data-pickup-complete]");
   if(quick)return completePickup(quick.dataset.pickupComplete,quick);
   const payment=event.target.closest("[data-payment]");
@@ -1394,6 +1443,8 @@ $("shippingFilter").addEventListener("change", renderShipping);
 $("shippingTypeFilter").addEventListener("change", renderShipping);
 
 $("paymentList").addEventListener("click", event => {
+  const split=event.target.closest('[data-split-pickup]');
+  if(split)return splitPickupUI(split.dataset.splitPickup);
   const quick = event.target.closest("[data-pickup-complete]");
   if (quick) return completePickup(quick.dataset.pickupComplete, quick);
   const payment = event.target.closest("[data-payment]");
@@ -1414,6 +1465,8 @@ $("shippingList").addEventListener("change", event => {
 $("shippingList").addEventListener("click", event => {
   const clearDate = event.target.closest("[data-clear-shipdate]");
   if (clearDate) return updateShipDate(clearDate.dataset.clearShipdate, "");
+  const split=event.target.closest('[data-split-pickup]');
+  if(split)return splitPickupUI(split.dataset.splitPickup);
   const quick = event.target.closest("[data-pickup-complete]");
   if (quick) return completePickup(quick.dataset.pickupComplete, quick);
   const payment = event.target.closest("[data-payment]");
