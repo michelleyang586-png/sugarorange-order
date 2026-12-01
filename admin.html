@@ -550,6 +550,7 @@ function orderCard(order, visibleDeliveries) {
           <div class="no-print">
             <label>預計出貨／自取日期</label>
             <input type="date" value="${escapeHTML(d.shipDate)}" data-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''}>
+            <button type="button" class="primary" data-save-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''} style="margin-top:6px">儲存日期</button>
             <button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''} style="margin-top:6px">清除日期／暫不安排</button>
             <div class="actions" style="margin-top:10px">
               <button class="${d.paid?'secondary':'primary'}" data-payment="${escapeHTML(d.id)}">${d.paid?'取消收款確認':'確認全額收款'}</button>
@@ -739,6 +740,24 @@ function renderPayments() {
   `).join("");
 }
 
+
+// Native date pickers can emit change before the user finishes selecting.
+// Only the explicit save action commits the value and re-renders the lists.
+async function saveSelectedShipDate(button) {
+  const input = button.previousElementSibling;
+  if (!input || !input.matches("[data-shipdate]") || input.disabled || button.disabled) return;
+  if (!input.value || !input.checkValidity()) {
+    alert("請先選擇完整的出貨／自取日期，再按儲存日期。");
+    input.focus();
+    return;
+  }
+  button.disabled = true;
+  try {
+    await updateShipDate(button.dataset.saveShipdate, input.value);
+  } finally {
+    if (button.isConnected) button.disabled = false;
+  }
+}
 
 const updatingShipDates = new Set();
 async function updateShipDate(id, date) {
@@ -1095,6 +1114,7 @@ function renderShipping() {
           value="${escapeHTML(d.shipDate)}"
           data-shipdate="${escapeHTML(d.id)}"
           ${d.shipped ? "disabled" : ""}>
+        <button type="button" class="primary" data-save-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} style="margin-top:6px">儲存日期</button>
         <button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} style="margin-top:6px">清除日期／暫不安排</button>
         <p></p>
         <div class="actions" style="margin-top:10px">
@@ -1422,10 +1442,9 @@ $("search").addEventListener("input", renderOrders);
 $("orderStatusFilter").addEventListener("change", renderOrders);
 $("orderTypeFilter").addEventListener("change", renderOrders);
 $("customerSourceFilter").addEventListener("change", renderOrders);
-$("orderList").addEventListener("change", event => {
-  if (event.target.matches("[data-shipdate]")) updateShipDate(event.target.dataset.shipdate,event.target.value);
-});
 $("orderList").addEventListener("click", event => {
+  const saveDate = event.target.closest("[data-save-shipdate]");
+  if (saveDate) return saveSelectedShipDate(saveDate);
   const clearDate = event.target.closest("[data-clear-shipdate]");
   if (clearDate) return updateShipDate(clearDate.dataset.clearShipdate, "");
   const split=event.target.closest('[data-split-pickup]');
@@ -1453,16 +1472,10 @@ $("paymentList").addEventListener("click", event => {
   if (shipped) return updateShipping(shipped.dataset.shipped);
 });
 
-$("shippingList").addEventListener("change", event => {
-  if (event.target.matches("[data-shipdate]")) {
-    updateShipDate(
-      event.target.dataset.shipdate,
-      event.target.value
-    );
-  }
-});
 
 $("shippingList").addEventListener("click", event => {
+  const saveDate = event.target.closest("[data-save-shipdate]");
+  if (saveDate) return saveSelectedShipDate(saveDate);
   const clearDate = event.target.closest("[data-clear-shipdate]");
   if (clearDate) return updateShipDate(clearDate.dataset.clearShipdate, "");
   const split=event.target.closest('[data-split-pickup]');
