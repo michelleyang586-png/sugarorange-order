@@ -731,7 +731,7 @@ function renderPayments() {
   const typeFilter = $("paymentTypeFilter").value;
   const ds = allDeliveries().filter(d =>
     (filter === "all" || (filter === "paid" ? d.paid : !d.paid)) &&
-    (typeFilter === "all" || d.type === typeFilter) && matchesShippingDate(d)
+    (typeFilter === "all" || d.type === typeFilter)
   );
 
   $("paymentList").innerHTML = ds.map(d => `
@@ -1223,7 +1223,7 @@ function renderShipping() {
   const typeFilter = $("shippingTypeFilter").value;
   const ds = allDeliveries().filter(d =>
     (filter === "all" || (filter === "shipped" ? d.shipped : !d.shipped)) &&
-    (typeFilter === "all" || d.type === typeFilter)
+    (typeFilter === "all" || d.type === typeFilter) && matchesShippingDate(d)
   );
 
   $("shippingList").innerHTML = ds.length ? ds.map(d => `
@@ -1595,7 +1595,9 @@ $("weeklyShippingCards").addEventListener("click", event => {
   if (!button) return;
   selectedShippingDate = button.dataset.shippingDate;
   $("shippingFilter").value = "all";
+  $("shippingTypeFilter").value = "all";
   renderShipping();
+  requestAnimationFrame(() => $("shippingList").scrollIntoView({behavior:"smooth",block:"start"}));
 });
 $("weeklyShippingDetail").addEventListener("click", event => {
   if (event.target.closest("[data-calendar-unassigned]")) {
