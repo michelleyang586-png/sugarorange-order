@@ -163,6 +163,14 @@ p { line-height: 1.6; }
 .ship-date-actions [data-open-shipdate] { flex:1;text-align:left; }
 .ship-date-actions [data-clear-shipdate] { flex:0 1 auto; }
 @media(max-width:480px){.ship-date-actions{gap:6px}.ship-date-actions button{padding:10px 8px;font-size:13px}}
+
+/* Enlarge the date visually without changing button dimensions or flex layout. */
+.ship-date-actions [data-open-shipdate] .ship-date-label {
+  display:inline-block;
+  transform:scale(1.22);
+  transform-origin:left center;
+  white-space:nowrap;
+}
 </style>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
@@ -582,7 +590,7 @@ function orderCard(order, visibleDeliveries) {
           </div>
           <div class="no-print">
             <label>預計出貨／自取日期</label>
-            <div class="ship-date-actions"><button type="button" class="secondary" data-open-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} >📅 ${escapeHTML(d.shipDate || "選擇日期")}</button><button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''} >清除日期／暫不安排</button></div>
+            <div class="ship-date-actions"><button type="button" class="secondary" data-open-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} ><span class="ship-date-label">📅 ${escapeHTML(d.shipDate || "選擇日期")}</span></button><button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped?'disabled':''} >清除日期／暫不安排</button></div>
             <div class="actions" style="margin-top:10px">
               <button class="${d.paid?'secondary':'primary'}" data-payment="${escapeHTML(d.id)}">${d.paid?'取消收款確認':'確認全額收款'}</button>
               <button class="${d.shipped?'secondary':'primary'}" data-shipped="${escapeHTML(d.id)}">${d.shipped?(d.type==='自取'?'取消已交貨':'取消已出貨'):(d.type==='自取'?'確認已交貨':'確認已出貨')}</button>
@@ -1249,7 +1257,7 @@ function renderShipping() {
       </div>
       <div class="no-print">
         <label>預計出貨／自取日期</label>
-        <div class="ship-date-actions"><button type="button" class="secondary" data-open-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} >📅 ${escapeHTML(d.shipDate || "選擇日期")}</button><button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} >清除日期／暫不安排</button></div>
+        <div class="ship-date-actions"><button type="button" class="secondary" data-open-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} ><span class="ship-date-label">📅 ${escapeHTML(d.shipDate || "選擇日期")}</span></button><button type="button" class="secondary" data-clear-shipdate="${escapeHTML(d.id)}" ${d.shipped ? "disabled" : ""} >清除日期／暫不安排</button></div>
         <p></p>
         <div class="actions" style="margin-top:10px">
           <button class="${d.paid ? "secondary" : "primary"}" data-payment="${escapeHTML(d.id)}">
