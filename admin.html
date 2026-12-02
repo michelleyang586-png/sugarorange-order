@@ -136,6 +136,18 @@ p { line-height: 1.6; }
   body { background: white; }
   .card { box-shadow: none; border: 1px solid #ddd; }
 }
+
+.weekly-panel { margin:16px 0; }
+.weekly-heading { display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap; }
+.weekly-heading input { width:auto;max-width:100%; }
+.weekly-cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:14px; }
+.weekly-card { text-align:left;display:flex;flex-direction:column;gap:7px;background:#fff;color:#294b3d;border:1px solid #ccd9d0;padding:14px;border-radius:10px; }
+.weekly-card[aria-pressed="true"] { background:#e8f2eb;border:2px solid #326951;padding:13px; }
+.weekly-card strong { font-size:24px; }
+.weekly-caption { margin-top:12px;color:#52675b; }
+.weekly-detail { width:100%;border-collapse:collapse;margin-top:12px; }
+.weekly-detail th,.weekly-detail td { padding:10px 6px;text-align:left;border-bottom:1px solid #e1e7e2; }
+@media(max-width:420px){.weekly-cards{grid-template-columns:repeat(2,minmax(0,1fr));}.weekly-card{padding:10px}.weekly-card[aria-pressed="true"]{padding:9px}}
 </style>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script>
@@ -225,6 +237,12 @@ async function getAdminLineUserId() {
       <button class="secondary" type="button" onclick="printShippingList()">列印／儲存列印版</button>
     </div>
     <div id="shippingSummary" class="shipping-summary" aria-live="polite"></div>
+    <div class="card weekly-panel no-print">
+      <div class="weekly-heading"><div><h3>各週已安排盒數</h3><small>僅統計尚未出貨／交貨，按月曆週一～週日分組</small></div>
+      <label>查看月份 <input type="month" id="weeklyShippingMonth" aria-label="每週統計月份"></label></div>
+      <div id="weeklyShippingCards" class="weekly-cards"></div>
+      <div id="weeklyShippingDetail" aria-live="polite"></div>
+    </div>
     <label for="shippingFilter">出貨狀態</label>
     <select id="shippingFilter"><option value="all">全部</option><option value="pending" selected>未出貨</option><option value="shipped">已出貨</option></select>
     <label for="shippingTypeFilter">配送方式</label>
@@ -1113,7 +1131,56 @@ function printShippingList() {
   };
 }
 
+
+let selectedShippingWeek = 0;
+function weeklyShippingData(month, deliveries) {
+  const match = /^(\d{4})-(\d{2})$/.exec(month || "");
+  if (!match) return [];
+  const year = Number(match[1]), monthIndex = Number(match[2]) - 1;
+  if (monthIndex < 0 || monthIndex > 11) return [];
+  const offset = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+  const last = new Date(year, monthIndex + 1, 0).getDate();
+  const weeks = Array.from({length:Math.ceil((offset + last)/7)}, (_, index) => ({
+    start:Math.max(1, index*7-offset+1), end:Math.min(last, (index+1)*7-offset), pickup:0, delivery:0
+  }));
+  deliveries.forEach(d => {
+    if (d.shipped) return;
+    const date = normalizedDate(d.shipDate);
+    if (!date || date.slice(0,7) !== month) return;
+    const day = Number(date.slice(8,10));
+    if (day < 1 || day > last) return;
+    const week = weeks[Math.floor((offset+day-1)/7)];
+    const qty = Math.max(0,Number(d.qty)||0);
+    if (d.type === "自取") week.pickup += qty;
+    if (d.type === "宅配") week.delivery += qty;
+  });
+  return weeks;
+}
+function renderWeeklyShipping() {
+  const monthInput = $("weeklyShippingMonth");
+  if (!monthInput.value) monthInput.value = taiwanToday().slice(0,7);
+  const month = monthInput.value, monthNumber = Number(month.slice(5));
+  const weeks = weeklyShippingData(month, allDeliveries());
+  if (!weeks.length) return;
+  selectedShippingWeek = Math.max(0,Math.min(selectedShippingWeek,weeks.length-1));
+  $("weeklyShippingCards").innerHTML = weeks.map((w,index) => `
+    <button type="button" class="weekly-card" data-shipping-week="${index}" aria-pressed="${index===selectedShippingWeek}">
+      <span>第${index+1}週</span><small>${monthNumber}/${w.start}～${monthNumber}/${w.end}</small>
+      <strong>${w.pickup+w.delivery}盒</strong><span>自取 ${w.pickup} · 宅配 ${w.delivery}</span>
+    </button>`).join("");
+  const week = weeks[selectedShippingWeek];
+  $("weeklyShippingDetail").innerHTML = `
+    <p class="weekly-caption">本月已安排未交付：${weeks.reduce((sum,w)=>sum+w.pickup+w.delivery,0)}盒</p>
+    <h4>第${selectedShippingWeek+1}週｜${monthNumber}/${week.start}～${monthNumber}/${week.end}</h4>
+    <table class="weekly-detail"><thead><tr><th>方式</th><th>已安排未交付</th><th>狀態</th></tr></thead><tbody>
+      <tr><td>自取</td><td>${week.pickup}盒</td><td>待交貨</td></tr>
+      <tr><td>宅配</td><td>${week.delivery}盒</td><td>待出貨</td></tr>
+      <tr><th>合計</th><th>${week.pickup+week.delivery}盒</th><td></td></tr>
+    </tbody></table>`;
+}
+
 function renderShipping() {
+  renderWeeklyShipping();
   renderShippingSummary();
   const filter = $("shippingFilter").value;
   const typeFilter = $("shippingTypeFilter").value;
@@ -1481,6 +1548,16 @@ $("orderList").addEventListener("click", event => {
 });
 $("paymentFilter").addEventListener("change", renderPayments);
 $("paymentTypeFilter").addEventListener("change", renderPayments);
+$("weeklyShippingMonth").addEventListener("change", () => {
+  selectedShippingWeek = 0;
+  renderWeeklyShipping();
+});
+$("weeklyShippingCards").addEventListener("click", event => {
+  const button = event.target.closest("[data-shipping-week]");
+  if (!button) return;
+  selectedShippingWeek = Number(button.dataset.shippingWeek);
+  renderWeeklyShipping();
+});
 $("shippingFilter").addEventListener("change", renderShipping);
 $("shippingTypeFilter").addEventListener("change", renderShipping);
 
