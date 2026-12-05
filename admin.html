@@ -1251,6 +1251,7 @@ function renderShipping() {
         ${displayRecipient(d) ? `收件人：${escapeHTML(displayRecipient(d))}<br>` : ""}
         ${d.type === "宅配" ? `收件電話：${escapeHTML(displayPhone(d))}<br>地址：${escapeHTML(d.address)}` : "自取"}
       </p>
+      ${d.order.note ? `<p class="muted" style="white-space:pre-wrap;overflow-wrap:anywhere">備註：${escapeHTML(d.order.note)}</p>` : ""}
       <div class="status-line">
         <span class="pill ${d.paid ? 'status-done' : 'status-pending'}">${d.paid ? "已收款" : "待收款"}</span>
         <span class="pill ${d.shipped ? 'status-done' : 'status-pending'}">${d.shipped ? (d.type === "自取" ? "已交貨" : "已出貨") : (d.type === "自取" ? "待交貨" : "待出貨")}</span>
