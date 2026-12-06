@@ -1005,7 +1005,12 @@ function printShippingList() {
   const filter = $('shippingFilter').value;
   const printType = $('shippingPrintType').value;
   const typeDs = allDeliveries().filter(d => d.type === printType);
-  const ds = typeDs.filter(d => matchesShippingDate(d) && (filter === 'all' || (filter === 'shipped' ? d.shipped : !d.shipped)));
+  const ds = typeDs.filter(d => matchesShippingDate(d) && (filter === 'all' || (filter === 'shipped' ? d.shipped : !d.shipped)))
+    .sort((a, b) => {
+      const aDate = normalizedDate(a.shipDate);
+      const bDate = normalizedDate(b.shipDate);
+      return (aDate || '9999-12-31').localeCompare(bDate || '9999-12-31');
+    });
   const stats = shippingSummaryData(printType);
   const isDelivery = printType === '宅配';
   // 大筆訂單以訂單編號彙總，避免同一訂單拆成多筆配送時漏算，
@@ -1031,7 +1036,20 @@ function printShippingList() {
   };
   const largeOrderRows = largeOrders.map(o => `<tr><td>${escapeHTML(o.buyer || '—')}</td><td>${escapeHTML(o.id)}</td><td class="large-qty">${o.qty.toLocaleString('zh-TW')} 盒</td><td>${printNote(o.note)}</td></tr>`).join('');
   const largeTotal = largeOrders.reduce((sum, o) => sum + o.qty, 0);
-  const rows = ds.map(d => `<tr>
+  const dateTotals = new Map();
+  ds.forEach(d => {
+    const key = normalizedDate(d.shipDate);
+    const group = dateTotals.get(key) || { count: 0, qty: 0 };
+    group.count++;
+    group.qty += Number(d.qty) || 0;
+    dateTotals.set(key, group);
+  });
+  const rows = ds.map((d, index) => {
+    const date = normalizedDate(d.shipDate);
+    const firstInGroup = index === 0 || date !== normalizedDate(ds[index - 1].shipDate);
+    const group = dateTotals.get(date);
+    const heading = firstInGroup ? `<tr class="date-group"><th colspan="${isDelivery ? 10 : 9}">${escapeHTML(date || '未安排日期')}｜${group.count} 筆｜${group.qty.toLocaleString('zh-TW')} 盒</th></tr>` : '';
+    return `${heading}<tr>
     <td class="id">${escapeHTML(d.order.id)}</td>
     <td class="important">${escapeHTML(displayBuyer(d))}</td>
     <td>${escapeHTML(d.type)}</td>
@@ -1042,7 +1060,8 @@ function printShippingList() {
     <td>${escapeHTML(d.shipDate || '—')}</td>
     <td class="note">${printNote(d.order.note)}</td>
     <td>${d.paid ? '已收款' : '未收款'}<br>${d.shipped ? (isDelivery ? '已出貨' : '已交貨') : (isDelivery ? '待出貨' : '待交貨')}</td>
-  </tr>`).join('');
+  </tr>`;
+  }).join('');
   const html = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>餘有榮焉－${printType}出貨清單</title><style>
@@ -1070,6 +1089,8 @@ function printShippingList() {
     td.id{font-size:10pt}td.address,td.note{font-size:10.5pt}
     /* 換頁時整筆配送資料必須一起移到下一頁，不能把同筆的地址或備註切開。 */
     .shipping-list tbody tr,.shipping-list tbody td{break-inside:avoid !important;page-break-inside:avoid !important}
+    .shipping-list .date-group{break-after:avoid !important;page-break-after:avoid !important}
+    .shipping-list .date-group th{text-align:left;background:#ddd;font-size:13pt;padding:5px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .shipping-list thead{display:table-header-group}
     .shipping-list tfoot{display:table-footer-group}
     .shipping-list tr{break-inside:avoid !important;page-break-inside:avoid !important}
