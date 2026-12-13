@@ -1059,7 +1059,7 @@ function printShippingList() {
     <td class="qty">${Number(d.qty) || 0}</td>
     <td>${escapeHTML(d.shipDate || '—')}</td>
     <td class="note">${printNote(d.order.note)}</td>
-    <td>${d.paid ? '已收款' : '未收款'}<br>${d.shipped ? (isDelivery ? '已出貨' : '已交貨') : (isDelivery ? '待出貨' : '待交貨')}</td>
+    <td>${d.paid ? '<span class="paid-print-mark">已收款</span>' : '未收款'}<br>${d.shipped ? (isDelivery ? '已出貨' : '已交貨') : (isDelivery ? '待出貨' : '待交貨')}</td>
   </tr>`;
   }).join('');
   const html = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">
@@ -1079,6 +1079,7 @@ function printShippingList() {
     .large-orders .large-qty{font-weight:bold;font-size:16pt;text-align:right}
     .large-footer{font-size:12pt;margin-top:5mm}
     .print-type-label{display:inline-block;background:#ddd;border-bottom:3px solid #777;padding:0 9px;color:#222}
+    .paid-print-mark{display:inline-block;background:#000 !important;color:#fff !important;border:1px solid #000;font-weight:bold;padding:3px 5px;white-space:nowrap;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .old-box-note{display:inline-block;background:#666;color:#fff;font-weight:bold;padding:3px 5px;border-radius:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .list-section{break-before:page;page-break-before:always}
     .list-section h1{margin:0 0 2mm}
