@@ -1049,7 +1049,7 @@ function printShippingList() {
     const firstInGroup = index === 0 || date !== normalizedDate(ds[index - 1].shipDate);
     const group = dateTotals.get(date);
     const heading = firstInGroup ? `<tr class="date-group"><th colspan="${isDelivery ? 10 : 9}">${escapeHTML(date || '未安排日期')}｜${group.count} 筆｜${group.qty.toLocaleString('zh-TW')} 盒</th></tr>` : '';
-    return `${heading}<tr>
+    return `<tbody class="delivery-print-record">${heading}<tr>
     <td class="id">${escapeHTML(d.order.id)}</td>
     <td class="important">${escapeHTML(displayBuyer(d))}</td>
     <td>${escapeHTML(d.type)}</td>
@@ -1060,7 +1060,7 @@ function printShippingList() {
     <td>${escapeHTML(d.shipDate || '—')}</td>
     <td class="note">${printNote(d.order.note)}</td>
     <td>${d.paid ? '<span class="paid-print-mark">已收款</span>' : '未收款'}<br>${d.shipped ? (isDelivery ? '已出貨' : '已交貨') : (isDelivery ? '待出貨' : '待交貨')}</td>
-  </tr>`;
+  </tr></tbody>`;
   }).join('');
   const html = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1084,10 +1084,10 @@ function printShippingList() {
     .list-section{break-before:page;page-break-before:always}
     .list-section h1{margin:0 0 2mm}
     .list-section .subtitle{margin-bottom:4mm}
-    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt;line-height:1.15}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14pt;line-height:1.1}
     th,td{border:1px solid #777;padding:2px 3px;vertical-align:middle;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
-    th{font-size:10pt;background:#eee}td.important{font-size:14pt;font-weight:bold}td.qty{font-size:16pt;font-weight:bold;text-align:center}
-    td.id{font-size:10pt}td.address,td.note{font-size:10.5pt}
+    th{font-size:12pt;background:#eee}td.important{font-size:14pt;font-weight:bold}td.qty{font-size:16pt;font-weight:bold;text-align:center}
+    td.id{font-size:11pt}td.address,td.note{font-size:13pt}
     /* 換頁時整筆配送資料必須一起移到下一頁，不能把同筆的地址或備註切開。 */
     .shipping-list tbody tr,.shipping-list tbody td{break-inside:avoid !important;page-break-inside:avoid !important}
     .shipping-list .date-group{break-after:avoid !important;page-break-after:avoid !important}
@@ -1096,6 +1096,7 @@ function printShippingList() {
     .shipping-list tfoot{display:table-footer-group}
     .shipping-list tr{break-inside:avoid !important;page-break-inside:avoid !important}
     .shipping-list{break-inside:auto;page-break-inside:auto}
+    .delivery-print-record{break-inside:avoid !important;page-break-inside:avoid !important}
     .large-orders tr{break-inside:avoid;page-break-inside:avoid}
     thead{display:table-header-group}
     .toolbar{text-align:center;padding:8px;font-size:12pt}button{padding:10px 16px;border:0;border-radius:6px;background:#d97836;color:#fff}
@@ -1119,9 +1120,9 @@ function printShippingList() {
     <section class="list-section">
       <h1>餘有榮焉｜${printType}出貨清單</h1>
       <p class="subtitle">日期：${escapeHTML(selectedShippingDate === null ? "全部日期" : selectedShippingDate || "待安排日期")}　｜　出貨狀態：${escapeHTML($('shippingFilter').selectedOptions[0].textContent)}　｜　本次列印 ${ds.length} 筆配送明細</p>
-    <table class="shipping-list"><colgroup><col style="width:9%"><col style="width:10%"><col style="width:6%"><col style="width:11%"><col style="width:11%">${isDelivery?'<col style="width:17%">':''}<col style="width:6%"><col style="width:9%"><col style="width:${isDelivery?'12':'26'}%"><col style="width:9%"></colgroup>
-    <thead><tr class="repeat-list-title"><th colspan="${isDelivery?10:9}" style="text-align:left;background:#fff;font-size:13pt;padding:4px">餘有榮焉｜${printType}出貨清單（續頁沿用完整欄位）</th></tr><tr><th>訂單編號</th><th>訂購人</th><th>方式</th><th>收件人</th><th>收件電話</th>${isDelivery?'<th>配送地址</th>':''}<th>盒數</th><th>預計日期</th><th>客戶備註</th><th>付款／出貨</th></tr></thead>
-    <tbody>${rows || `<tr><td colspan="${isDelivery?10:9}" style="text-align:center">目前條件沒有配送資料</td></tr>`}</tbody></table>
+    <table class="shipping-list"><colgroup><col style="width:9%"><col style="width:10%"><col style="width:5%"><col style="width:10%"><col style="width:12%">${isDelivery?'<col style="width:17%">':''}<col style="width:5%"><col style="width:9%"><col style="width:${isDelivery?'14':'31'}%"><col style="width:9%"></colgroup>
+    <thead><tr><th>訂單編號</th><th>訂購人</th><th>方式</th><th>收件人</th><th>收件電話</th>${isDelivery?'<th>配送地址</th>':''}<th>盒數</th><th>預計日期</th><th>客戶備註</th><th>付款／出貨</th></tr></thead>
+    ${rows || `<tbody><tr><td colspan="${isDelivery?10:9}" style="text-align:center">目前條件沒有配送資料</td></tr></tbody>`}</table>
     </section></body></html>`;
   let panel = document.getElementById('printPreviewPanel');
   if (!panel) {
