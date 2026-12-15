@@ -1049,7 +1049,7 @@ function printShippingList() {
     const firstInGroup = index === 0 || date !== normalizedDate(ds[index - 1].shipDate);
     const group = dateTotals.get(date);
     const heading = firstInGroup ? `<tr class="date-group"><th colspan="${isDelivery ? 10 : 9}">${escapeHTML(date || '未安排日期')}｜${group.count} 筆｜${group.qty.toLocaleString('zh-TW')} 盒</th></tr>` : '';
-    return `<tbody class="delivery-print-record">${heading}<tr>
+    return `${heading}<tr>
     <td class="id">${escapeHTML(d.order.id)}</td>
     <td class="important">${escapeHTML(displayBuyer(d))}</td>
     <td>${escapeHTML(d.type)}</td>
@@ -1060,9 +1060,8 @@ function printShippingList() {
     <td>${escapeHTML(d.shipDate || '—')}</td>
     <td class="note">${printNote(d.order.note)}</td>
     <td>${d.paid ? '<span class="paid-print-mark">已收款</span>' : '未收款'}<br>${d.shipped ? (isDelivery ? '已出貨' : '已交貨') : (isDelivery ? '待出貨' : '待交貨')}</td>
-  </tr></tbody>`;
+  </tr>`;
   }).join('');
-  const paginationMarkup = '<scr' + 'ipt>' + "(function(){\nlet done=false;\nfunction paginate(){\n if(done)return;\n const source=document.querySelector('.list-section');\n if(!source)return;\n const table=source.querySelector('.shipping-list');\n const records=Array.from(table.tBodies);\n const probe=document.createElement('div');probe.style.cssText='height:183mm;position:absolute;visibility:hidden';document.body.appendChild(probe);\n const pageHeight=probe.getBoundingClientRect().height-2;probe.remove();\n const container=document.createElement('div');source.after(container);\n let page,current;\n function newPage(first){\n  page=document.createElement('section');page.className='shipping-print-page';\n  // Match A4 landscape printable width: 297mm minus 7mm at either side.\n  page.style.width='283mm';page.style.maxWidth='none';\n  if(first){for(const child of source.children){if(child!==table)page.appendChild(child.cloneNode(true));}}\n  current=table.cloneNode(false);\n  for(const child of table.children){if(child.tagName==='COLGROUP'||child.tagName==='THEAD')current.appendChild(child.cloneNode(true));}\n  page.appendChild(current);container.appendChild(page);\n }\n newPage(true);\n for(const record of records){\n  const copy=record.cloneNode(true);current.appendChild(copy);\n  const bottom=copy.getBoundingClientRect().bottom-page.getBoundingClientRect().top;\n  if(bottom>pageHeight&&current.tBodies.length>1){copy.remove();newPage(false);current.appendChild(copy);}\n }\n source.remove();done=true;\n}\nwindow.addEventListener('beforeprint',paginate);\nif(document.fonts&&document.fonts.ready)document.fonts.ready.then(paginate);else window.addEventListener('load',paginate);\n})();" + '</scr' + 'ipt>';
   const html = `<!DOCTYPE html><html lang="zh-TW"><head><meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>餘有榮焉－${printType}出貨清單</title><style>
@@ -1097,15 +1096,10 @@ function printShippingList() {
     .shipping-list tfoot{display:table-footer-group}
     .shipping-list tr{break-inside:avoid !important;page-break-inside:avoid !important}
     .shipping-list{break-inside:auto;page-break-inside:auto}
-    .delivery-print-record{break-inside:avoid !important;page-break-inside:avoid !important}
-    .shipping-print-page{break-before:page;page-break-before:always}
-    .shipping-print-page .shipping-list{margin:0}
-    .shipping-print-page h1{margin:0 0 2mm}
-    .shipping-print-page .subtitle{margin-bottom:4mm}
     .large-orders tr{break-inside:avoid;page-break-inside:avoid}
     thead{display:table-header-group}
     .toolbar{text-align:center;padding:8px;font-size:12pt}button{padding:10px 16px;border:0;border-radius:6px;background:#d97836;color:#fff}
-    @page{size:A4 landscape;margin:20mm 7mm 7mm}
+    @page{size:A4 portrait;margin:20mm 7mm 7mm}
     @media print{body{padding:0}.toolbar{display:none}th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
     </style></head><body>
     <div class="toolbar"><button onclick="window.print()">列印／另存 PDF</button>　若 LINE 無法列印，請以 Safari／Chrome 開啟下載檔案。</div>
@@ -1127,8 +1121,8 @@ function printShippingList() {
       <p class="subtitle">日期：${escapeHTML(selectedShippingDate === null ? "全部日期" : selectedShippingDate || "待安排日期")}　｜　出貨狀態：${escapeHTML($('shippingFilter').selectedOptions[0].textContent)}　｜　本次列印 ${ds.length} 筆配送明細</p>
     <table class="shipping-list"><colgroup><col style="width:9%"><col style="width:10%"><col style="width:6%"><col style="width:11%"><col style="width:11%">${isDelivery?'<col style="width:17%">':''}<col style="width:6%"><col style="width:9%"><col style="width:${isDelivery?'12':'26'}%"><col style="width:9%"></colgroup>
     <thead><tr class="repeat-list-title"><th colspan="${isDelivery?10:9}" style="text-align:left;background:#fff;font-size:13pt;padding:4px">餘有榮焉｜${printType}出貨清單（續頁沿用完整欄位）</th></tr><tr><th>訂單編號</th><th>訂購人</th><th>方式</th><th>收件人</th><th>收件電話</th>${isDelivery?'<th>配送地址</th>':''}<th>盒數</th><th>預計日期</th><th>客戶備註</th><th>付款／出貨</th></tr></thead>
-    ${rows || `<tbody><tr><td colspan="${isDelivery?10:9}" style="text-align:center">目前條件沒有配送資料</td></tr></tbody>`}</table>
-    </section>${paginationMarkup}</body></html>`;
+    <tbody>${rows || `<tr><td colspan="${isDelivery?10:9}" style="text-align:center">目前條件沒有配送資料</td></tr>`}</tbody></table>
+    </section></body></html>`;
   let panel = document.getElementById('printPreviewPanel');
   if (!panel) {
     panel = document.createElement('div');
